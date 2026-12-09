@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><title>Users</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page">
+<div class="card"><h1>Users</h1><div id="msg" class="msg"></div>
+<div class="inline"><input id="q" placeholder="Search name or email"><select id="st"><option value="">All statuses</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option></select></div>
+<table><thead><tr><th>Name</th><th>Email</th><th>ID</th><th>Status</th><th>Roles</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<dialog id="dlg"><h1 id="dTitle"></h1><div id="dMsg" class="msg"></div>
+<h2>Profile</h2><label>Name</label><input id="dName"><label>Phone</label><input id="dPhone"><label>Bio</label><textarea id="dBio" style="min-height:60px"></textarea>
+<button id="saveProfile">Save profile</button> <button id="toggle" class="bad" style="display:none"></button>
+<h2 style="margin-top:20px">Roles</h2><div id="roleBox" class="checks"></div><button id="saveRoles">Save roles</button>
+<h2 style="margin-top:20px">Individual permissions</h2><p class="muted">Default = whatever the roles give. Grant adds a permission; Revoke removes one the roles would give.</p>
+<div id="permBox"></div><button id="savePerms">Save permissions</button>
+<p><button class="ghost" id="closeDlg">Close</button></p></dialog></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<script>
+
+let me, users = [], roles = [], perms = [], cur = null, overrides = {};
+const msg = byId('msg'), dMsg = byId('dMsg');
+async function load() {
+  const [u, r, p] = await Promise.all([
+    sb.from('profiles').select('id,full_name,email,phone,bio,status,member_code,created_at,user_roles!user_id(roles(key,name))').order('created_at', { ascending: false }),
+    sb.from('roles').select('id,key,name').order('id'), sb.from('permissions').select('key,description').order('key')]);
+  if (u.error) return showMsg(msg, u.error.message, true);
+  users = u.data; roles = r.data || []; perms = p.data || []; render();
+}
+function render() {
+  const q = byId('q').value.toLowerCase(), st = byId('st').value, body = byId('rows'); body.replaceChildren();
+  users.filter(u => (!st || u.status === st) && ((u.full_name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q))).forEach(u => {
+    const tr = mk('tr');
+    tr.append(mk('td', '', u.full_name || '-'), mk('td', '', u.email || '-'), mk('td', '', u.member_code), mk('td', '', u.status), mk('td', '', u.user_roles.map(x => x.roles.name).join(', ')));
+    const td = mk('td'); const b = mk('button', 'ghost', 'Manage'); b.onclick = () => manage(u); td.appendChild(b); tr.appendChild(td); body.appendChild(tr);
+  });
+}
+async function manage(u) {
+  cur = u; dMsg.className = 'msg'; byId('dTitle').textContent = u.full_name || u.email;
+  byId('dName').value = u.full_name || ''; byId('dPhone').value = u.phone || ''; byId('dBio').value = u.bio || '';
+  const self = u.id === me.id, active = ['approved', 'suspended'].includes(u.status);
+  const t = byId('toggle'); t.style.display = (!self && active) ? 'inline-block' : 'none'; t.textContent = u.status === 'approved' ? 'Suspend account' : 'Reactivate account';
+  const have = u.user_roles.map(x => x.roles.key);
+  byId('roleBox').replaceChildren(...roles.map(r => { const l = mk('label'), c = mk('input'); c.type = 'checkbox'; c.value = r.key; c.checked = have.includes(r.key) || r.key === 'member'; c.disabled = r.key === 'member' || self || !active; l.append(c, document.createTextNode(r.name)); return l; }));
+  byId('saveRoles').disabled = self || !active;
+  const { data } = await sb.from('user_permissions').select('permission_key,granted').eq('user_id', u.id);
+  overrides = {}; (data || []).forEach(o => { overrides[o.permission_key] = o.granted ? 'grant' : 'revoke'; });
+  byId('permBox').replaceChildren(...perms.map(p => { const d = mk('div', 'inline'); d.appendChild(mk('span', '', p.key)); const s = mk('select'); s.dataset.key = p.key;
+    ['default', 'grant', 'revoke'].forEach(m => { const o = mk('option', '', m); o.value = m; s.appendChild(o); }); s.value = overrides[p.key] || 'default'; s.disabled = self || !active; d.appendChild(s); return d; }));
+  byId('savePerms').disabled = self || !active;
+  byId('dlg').showModal();
+}
+byId('saveProfile').onclick = async () => {
+  const { error } = await sb.from('profiles').update({ full_name: byId('dName').value.trim(), phone: byId('dPhone').value.trim() || null, bio: byId('dBio').value.trim() || null }).eq('id', cur.id);
+  if (error) return showMsg(dMsg, error.message, true); showMsg(dMsg, 'Profile saved.', false); load();
+};
+byId('toggle').onclick = async () => {
+  const to = cur.status === 'approved' ? 'suspended' : 'approved';
+  if (!confirm((to === 'suspended' ? 'Suspend ' : 'Reactivate ') + (cur.full_name || cur.email) + '?')) return;
+  const { error } = await sb.rpc('set_account_status', { p_user: cur.id, p_status: to });
+  if (error) return showMsg(dMsg, error.message, true); byId('dlg').close(); showMsg(msg, 'Account ' + to + '.', false); load();
+};
+byId('saveRoles').onclick = async () => {
+  const keys = [...byId('roleBox').querySelectorAll('input:checked')].map(c => c.value);
+  const { error } = await sb.rpc('set_user_roles', { p_user: cur.id, p_role_keys: keys });
+  if (error) return showMsg(dMsg, error.message, true); byId('dlg').close(); showMsg(msg, 'Roles updated. Takes effect immediately.', false); load();
+};
+byId('savePerms').onclick = async () => {
+  for (const s of byId('permBox').querySelectorAll('select')) {
+    if (s.value === (overrides[s.dataset.key] || 'default')) continue;
+    const { error } = await sb.rpc('set_user_permission', { p_user: cur.id, p_key: s.dataset.key, p_mode: s.value });
+    if (error) return showMsg(dMsg, error.message, true);
+  }
+  byId('dlg').close(); showMsg(msg, 'Permissions updated.', false);
+};
+byId('closeDlg').onclick = () => byId('dlg').close();
+byId('q').oninput = render; byId('st').onchange = render;
+requirePermission('users.view').then(p => { me = p; if (p) load(); });
+
+</script></body></html>

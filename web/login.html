@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><title>Log in</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body>
+<div class="wrap"><div class="card"><h1>Log in</h1>
+<form id="f">
+<label>Email</label><input id="email" type="email" required autocomplete="email">
+<label>Password</label><input id="pw" type="password" required autocomplete="current-password">
+<button id="btn">Log in</button>
+</form><div id="msg" class="msg"></div>
+<p class="muted"><a href="/qr-login.html">Log in with a QR code</a> shown on another device</p><p class="muted">No account? <a href="/register.html">Register</a></p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script>
+<script>
+getMyProfile().then(p => { if (p) location.href = '/dashboard.html'; });
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('btn'); btn.disabled = true;
+  const { error } = await sb.auth.signInWithPassword({
+    email: document.getElementById('email').value.trim(),
+    password: document.getElementById('pw').value });
+  btn.disabled = false;
+  if (error) return showMsg(document.getElementById('msg'), error.message, true);
+  location.href = '/dashboard.html';   // the dashboard sends non-approved users to pending.html
+});
+</script></body></html>

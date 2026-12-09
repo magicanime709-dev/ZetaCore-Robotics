@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><title>My tasks</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page">
+<div class="card"><h1>My tasks</h1><div id="msg" class="msg"></div><div id="list"></div></div>
+<dialog id="dlg"><h1 id="dT"></h1><div id="dMsg" class="msg"></div><div id="dInfo"></div><h2>Submission history</h2><div id="hist"></div>
+<div id="form"><label>Your answer (text)</label><textarea id="sText" style="min-height:90px"></textarea><label>File (optional, max 10 MB)</label><input type="file" id="sFile">
+<button id="submit" class="ok">Submit</button> <button id="start" class="ghost">Mark as in progress</button></div><p><button class="ghost" id="close">Close</button></p></dialog></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<script>
+const STATUS = { assigned: 'Assigned', in_progress: 'In Progress', submitted: 'Submitted', under_review: 'Under Review', accepted: 'Accepted', revision_required: 'Revision Required', overdue: 'Overdue' };
+const safeName = n => n.replace(/[^a-zA-Z0-9._-]/g, '_');
+function effStatus(s, dl) { return (['assigned', 'in_progress'].includes(s) && dl && new Date(dl) < new Date()) ? 'overdue' : s; }
+
+let me, cur = null;
+async function load() {
+  await sb.rpc('mark_overdue_tasks');
+  const { data, error } = await sb.from('task_assignments').select('id,status,score,feedback,tasks(id,title,description,attachments,deadline)').eq('user_id', me.id);
+  if (error) return showMsg(byId('msg'), error.message, true);
+  data.sort((a, b) => new Date(a.tasks.deadline || '2999-01-01') - new Date(b.tasks.deadline || '2999-01-01'));
+  if (!data.length) return byId('list').replaceChildren(mk('p', 'muted', 'No tasks assigned.'));
+  byId('list').replaceChildren(...data.map(a => { const st = effStatus(a.status, a.tasks.deadline), d = mk('div', 'item', a.tasks.title + ' ');
+    d.appendChild(mk('span', 'badge' + (st === 'overdue' ? ' warn' : ''), STATUS[st])); d.appendChild(mk('small', '', (a.tasks.deadline ? 'Due ' + fmtDT(a.tasks.deadline) : 'No deadline') + (a.score ? ' · Score ' + a.score + '/10' : '')));
+    const b = mk('button', 'ghost', 'Open'); b.onclick = () => open(a); d.appendChild(b); return d; }));
+}
+async function open(a) {
+  cur = a; const t = a.tasks, st = effStatus(a.status, t.deadline); byId('dT').textContent = t.title; byId('dMsg').className = 'msg'; byId('sText').value = ''; byId('sFile').value = '';
+  const info = [mk('p', '', t.description || '')]; info[0].style.whiteSpace = 'pre-wrap';
+  info.push(mk('p', 'muted', 'Status: ' + STATUS[st] + (t.deadline ? ' · Due ' + fmtDT(t.deadline) : '')));
+  (t.attachments || []).forEach(f => { const l = mk('a', '', '📎 ' + f.name); l.href = '#'; l.onclick = e => { e.preventDefault(); openFile(f.path, 'task-files'); }; info.push(l, mk('br')); });
+  if (a.score || a.feedback) info.push(mk('p', '', 'Review: ' + (a.score ? a.score + '/10. ' : '') + (a.feedback || '')));
+  byId('dInfo').replaceChildren(...info);
+  const h = await sb.from('task_submissions').select('*').eq('assignment_id', a.id).order('submitted_at', { ascending: false });
+  byId('hist').replaceChildren(...((h.data || []).length ? h.data.map(s => { const d = mk('div', 'item', s.content || '(file only)'); d.style.whiteSpace = 'pre-wrap'; d.appendChild(mk('small', '', fmtDT(s.submitted_at)));
+    if (s.file_path) { const l = mk('a', '', '📎 file'); l.href = '#'; l.onclick = e => { e.preventDefault(); openFile(s.file_path, 'task-submissions'); }; d.appendChild(l); } return d; }) : [mk('p', 'muted', 'Nothing submitted yet.')]));
+  const locked = ['accepted', 'under_review'].includes(a.status) || (st === 'overdue') || (t.deadline && new Date(t.deadline) < new Date() && a.status !== 'revision_required');
+  byId('form').style.display = locked ? 'none' : 'block'; byId('start').style.display = a.status === 'assigned' ? 'inline-block' : 'none';
+  byId('dlg').showModal();
+}
+byId('start').onclick = async () => { const { error } = await sb.rpc('start_task', { p_assignment: cur.id }); if (error) return showMsg(byId('dMsg'), error.message, true); byId('dlg').close(); load(); };
+byId('submit').onclick = async () => {
+  const f = byId('sFile').files[0]; let path = null;
+  if (f) { if (f.size > 10485760) return showMsg(byId('dMsg'), 'File is over 10 MB.', true); path = me.id + '/' + crypto.randomUUID() + '-' + safeName(f.name);
+    const up = await sb.storage.from('task-submissions').upload(path, f, { contentType: f.type }); if (up.error) return showMsg(byId('dMsg'), 'Upload failed: ' + up.error.message, true); }
+  const { error } = await sb.rpc('submit_task', { p_assignment: cur.id, p_content: byId('sText').value, p_file: path });
+  if (error) return showMsg(byId('dMsg'), error.message, true); byId('dlg').close(); showMsg(byId('msg'), 'Submitted.', false); load();
+};
+byId('close').onclick = () => byId('dlg').close();
+requireApproved().then(p => { me = p; if (p) load(); });
+
+</script></body></html>

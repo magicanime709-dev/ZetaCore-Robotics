@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><title>Settings</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page">
+<div class="card"><h1>Organization settings</h1><div id="msg" class="msg"></div>
+<label>Organization name</label><input id="org_name" maxlength="100">
+<label>Description (home and About pages)</label><textarea id="org_description" style="min-height:90px"></textarea>
+<label>Activity days (drives attendance sessions; nothing is hardcoded)</label><div id="days" class="checks"></div>
+<label>Who can see financial records?</label>
+<select id="finance_visibility"><option value="members_full">All approved members see all transactions</option><option value="members_own">Members see only their own</option><option value="staff_only">Cashiers and admins only</option></select>
+<label>Send emails for these notifications</label><div id="etypes" class="checks"><label><input type="checkbox" value="announcement">New announcements</label><label><input type="checkbox" value="task">New tasks</label><label><input type="checkbox" value="task_review">Task review results</label><label><input type="checkbox" value="deadline">Deadline reminders</label></div><p class="muted">Save first, then send. Emails go only to approved members, newest 40 per click, items from the last 3 days.</p>
+<button id="save">Save settings</button> <button id="sendMail" class="ghost" type="button">Send pending notification emails now</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<script>
+
+const msg = byId('msg'), DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+let me;
+byId('days').replaceChildren(...DAYS.map((d, i) => { const l = mk('label'), c = mk('input'); c.type = 'checkbox'; c.value = i + 1; l.append(c, document.createTextNode(d)); return l; }));
+async function load() {
+  const { data, error } = await sb.from('organization_settings').select('key,value'); if (error) return showMsg(msg, error.message, true);
+  const s = Object.fromEntries(data.map(r => [r.key, r.value]));
+  ['org_name', 'org_description', 'finance_visibility'].forEach(k => { byId(k).value = s[k] || byId(k).value; });
+  byId('days').querySelectorAll('input').forEach(c => { c.checked = (s.activity_days || []).includes(Number(c.value)); });
+  byId('etypes').querySelectorAll('input').forEach(c => { c.checked = (s.email_notification_types || []).includes(c.value); });
+}
+byId('save').onclick = async () => {
+  const days = [...byId('days').querySelectorAll('input:checked')].map(c => Number(c.value));
+  if (!days.length) return showMsg(msg, 'Select at least one activity day.', true);
+  const vals = { org_name: byId('org_name').value.trim(), org_description: byId('org_description').value.trim(), activity_days: days, finance_visibility: byId('finance_visibility').value, email_notification_types: [...byId('etypes').querySelectorAll('input:checked')].map(c => c.value) };
+  if (!vals.org_name) return showMsg(msg, 'Organization name is required.', true);
+  for (const [k, v] of Object.entries(vals)) {
+    const { error } = await sb.from('organization_settings').update({ value: v, updated_by: me.id, updated_at: new Date().toISOString() }).eq('key', k);
+    if (error) return showMsg(msg, k + ': ' + error.message, true);
+  }
+  showMsg(msg, 'Settings saved.', false);
+};
+byId('sendMail').onclick = async () => {
+  const { data, error } = await sb.functions.invoke('send-notification-emails');
+  if (error || !data || data.error) return showMsg(msg, 'Failed: ' + ((data && data.error) || (error && error.message) || 'unknown'), true);
+  showMsg(msg, data.note || ('Sent ' + data.sent + ', failed ' + data.failed + ', still waiting ' + data.remaining + '.'), data.failed > 0);
+};
+requirePermission('settings.manage').then(p => { me = p; if (p) load(); });
+
+</script></body></html>

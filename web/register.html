@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><title>Register</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body>
+<div class="wrap"><div class="card"><h1>Create an account</h1>
+<form id="f">
+<label>Full name</label><input id="name" required minlength="2" autocomplete="name">
+<label>Email</label><input id="email" type="email" required autocomplete="email">
+<label>Password (min 8 characters)</label><input id="pw" type="password" required minlength="8" autocomplete="new-password">
+<button id="btn">Submit registration</button>
+</form><div id="msg" class="msg"></div>
+<p class="muted">Already registered? <a href="/login.html">Log in</a></p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('btn'), msg = document.getElementById('msg');
+  btn.disabled = true;
+  const { error } = await sb.auth.signUp({
+    email: document.getElementById('email').value.trim(),
+    password: document.getElementById('pw').value,
+    options: { data: { full_name: document.getElementById('name').value.trim() },
+               emailRedirectTo: location.origin + '/login.html' }
+  });
+  btn.disabled = false;
+  if (error) return showMsg(msg, error.message, true);
+  e.target.reset();
+  showMsg(msg, 'Registration submitted. Check your email to confirm the address, then log in. An administrator must approve your account before you can access the dashboard.', false);
+});
+</script></body></html>

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><title>Home</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body>
+<div id="nav"></div>
+<div class="page"><section class="hero"><h1 id="orgName"></h1><p id="orgDesc" class="muted"></p>
+<p><a href="/register.html"><button>Join us</button></a> <a href="/blog.html"><button class="ghost">Read the blog</button></a></p></section>
+<h2>Latest from the blog</h2><div id="posts" class="grid"></div></div>
+<footer class="site" id="foot"></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script>
+<script>
+(async () => {
+  const org = await renderNav();
+  document.title = org.org_name;
+  document.getElementById('orgName').textContent = org.org_name;
+  document.getElementById('orgDesc').textContent = org.org_description;
+  const { data } = await sb.from('blog_posts').select('slug,title,cover_image_url,author_name,published_at')
+    .eq('status', 'published').order('published_at', { ascending: false }).limit(3);
+  const box = document.getElementById('posts');
+  if (!data || !data.length) return box.appendChild(el('p', 'muted', 'No articles yet.'));
+  data.forEach(p => box.appendChild(postCard(p)));
+})();
+</script></body></html>

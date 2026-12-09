@@ -1,0 +1,60 @@
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#667085;--accent:#2457d6;--ok:#12805c;--bad:#b42318;--line:#e4e7ec}
+@media (prefers-color-scheme:dark){:root{--bg:#10131a;--card:#181c26;--text:#eef0f4;--muted:#98a2b3;--accent:#7aa2ff;--ok:#4ade9e;--bad:#ff8a80;--line:#2a3040}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:440px;margin:8vh auto;padding:0 16px}.wide{max-width:960px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px}
+h1{font-size:1.4rem;margin:0 0 16px}label{display:block;margin:12px 0 4px;font-size:.9rem;color:var(--muted)}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+button{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;cursor:pointer;margin-top:16px}
+button.ok{background:var(--ok)}button.bad{background:var(--bad)}button.ghost{background:none;color:var(--accent);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:wait}.msg{margin-top:12px;padding:10px;border-radius:8px;display:none}
+.msg.show{display:block}.msg.err{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.msg.good{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+td button{margin:0 4px 0 0;padding:6px 10px}.muted{color:var(--muted)}a{color:var(--accent)}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;border:1px solid var(--line);font-size:.8rem}
+
+/* ---- Phase 3: public site ---- */
+.site-header{background:var(--card);border-bottom:1px solid var(--line)}
+.site-header .in{max-width:960px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.site-header .brand{font-weight:700;color:var(--text);text-decoration:none;margin-right:auto}
+.site-header a{text-decoration:none}
+.page{max-width:860px;margin:0 auto;padding:32px 16px}
+.hero{padding:48px 0 24px}.hero h1{font-size:2rem;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.post-card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:var(--text);display:block}
+.post-card img{width:100%;height:150px;object-fit:cover;display:block}
+.post-card .b{padding:14px}.post-card h3{margin:0 0 6px;font-size:1.05rem}
+.cover{width:100%;max-height:360px;object-fit:cover;border-radius:12px;margin:12px 0}
+.article p{margin:0 0 1em;white-space:pre-wrap}
+textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;min-height:220px}
+footer.site{text-align:center;color:var(--muted);padding:24px;font-size:.85rem}
+.form-row{display:grid;gap:0 12px;grid-template-columns:1fr 1fr}@media(max-width:600px){.form-row{grid-template-columns:1fr}}
+
+/* ---- Phases 4-6 ---- */
+.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));margin-top:16px}
+.card h2{font-size:1.05rem;margin:0 0 12px}
+.badge{margin:0 6px 6px 0;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border-color:transparent}
+.badge.warn{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.item{padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+.item.unread{font-weight:600;cursor:pointer}.item small{display:block;color:var(--muted);font-weight:400}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:620px;width:92%;padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.checks label{display:flex;gap:8px;align-items:center;color:var(--text);margin:6px 0}.checks input{width:auto}
+.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inline select,.inline input{width:auto;flex:1}
+pre.d{white-space:pre-wrap;word-break:break-all;margin:0;font-size:.8rem;color:var(--muted)}
+
+/* ---- Phases 7-10 ---- */
+.sheet{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+.sheet table{min-width:max-content}.sheet th,.sheet td{white-space:nowrap}
+.sheet th:first-child,.sheet td:first-child{position:sticky;left:0;background:var(--card)}
+.sheet thead th{position:sticky;top:0;background:var(--card);z-index:1}
+.cell{margin:0;padding:4px 10px;background:none;border:1px solid var(--line);color:var(--muted);min-width:42px}
+.cell.p{background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ok)}.cell.a{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}
+.tabs button{margin:0 8px 0 0}.tabs button.on{background:var(--text);color:var(--bg)}
+#qrPublic{background:#fff;padding:10px;display:inline-block;border-radius:8px}
+.big{font-size:1.3rem;font-weight:700}
+
+/* ---- Phases 11-13 ---- */
+#qrPrivate{background:#fff;padding:10px;display:inline-block;border-radius:8px}
+.alert{border:2px solid var(--bad)!important}

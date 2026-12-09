@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><title>Task manager</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page">
+<div class="card"><h1>Task manager</h1><div id="msg" class="msg"></div><h2 id="fT">New task</h2>
+<label>Title</label><input id="title" maxlength="150"><label>Description / instructions</label><textarea id="desc"></textarea>
+<label>Attach instruction files</label><input id="files" type="file" multiple><div id="fileList"></div>
+<div class="form-row"><div><label>Deadline (your local time)</label><input id="deadline" type="datetime-local"></div><div><label>Assign to</label><select id="aud"><option value="all">All members</option><option value="selected">Selected members</option></select></div></div>
+<div id="recips" class="checks" style="display:none;max-height:180px;overflow:auto"></div>
+<p class="muted">Editing a task can add assignees. Existing assignments are never removed.</p>
+<button id="save" class="ok">Save task</button> <button class="ghost" id="clear">Clear</button></div>
+<div class="card" style="margin-top:16px"><h1>Tasks</h1><div id="tasks"></div></div>
+<div class="card" id="subCard" style="margin-top:16px;display:none"><h1 id="subT"></h1><table><thead><tr><th>Member</th><th>Status</th><th>Score</th><th>Submissions</th><th></th></tr></thead><tbody id="subs"></tbody></table></div>
+<dialog id="dlg"><h1 id="rT"></h1><div id="rMsg" class="msg"></div><div id="rHist"></div>
+<label>Decision</label><select id="dec"><option value="review">Mark under review</option><option value="accept">Accept (score required)</option><option value="revise">Request revision (feedback required)</option></select>
+<label>Score (1-10)</label><input id="score" type="number" min="1" max="10" step="1"><label>Feedback</label><textarea id="fb" style="min-height:80px"></textarea>
+<button id="rSave" class="ok">Save review</button> <button class="ghost" id="rClose">Close</button></dialog></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<script>
+const STATUS = { assigned: 'Assigned', in_progress: 'In Progress', submitted: 'Submitted', under_review: 'Under Review', accepted: 'Accepted', revision_required: 'Revision Required', overdue: 'Overdue' };
+const safeName = n => n.replace(/[^a-zA-Z0-9._-]/g, '_');
+function effStatus(s, dl) { return (['assigned', 'in_progress'].includes(s) && dl && new Date(dl) < new Date()) ? 'overdue' : s; }
+
+let me, names = {}, atts = [], editing = null, curTask = null, curAsg = null, taskList = [];
+const msg = byId('msg');
+const toLocal = i => { if (!i) return ''; const d = new Date(i); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+function drawAtts() { byId('fileList').replaceChildren(...atts.map((a, i) => { const d = mk('div', 'inline', '📎 ' + a.name), b = mk('button', 'ghost', 'Remove'); b.style.margin = 0; b.onclick = () => { atts.splice(i, 1); drawAtts(); }; d.appendChild(b); return d; })); }
+byId('files').onchange = async () => { for (const f of byId('files').files) { if (f.size > 10485760) { showMsg(msg, f.name + ' is over 10 MB.', true); continue; } const path = crypto.randomUUID() + '-' + safeName(f.name);
+  const { error } = await sb.storage.from('task-files').upload(path, f, { contentType: f.type }); if (error) showMsg(msg, 'Upload failed: ' + error.message, true); else atts.push({ name: f.name, path }); } byId('files').value = ''; drawAtts(); };
+byId('aud').onchange = () => { byId('recips').style.display = byId('aud').value === 'selected' ? 'block' : 'none'; };
+function clearForm() { editing = null; atts = []; byId('fT').textContent = 'New task'; ['title', 'desc', 'deadline'].forEach(i => byId(i).value = ''); byId('aud').value = 'all'; byId('aud').onchange(); byId('recips').querySelectorAll('input').forEach(c => c.checked = false); drawAtts(); }
+byId('clear').onclick = clearForm;
+byId('save').onclick = async () => {
+  const rec = [...byId('recips').querySelectorAll('input:checked')].map(c => c.value);
+  if (byId('aud').value === 'selected' && !rec.length) return showMsg(msg, 'Choose at least one member.', true);
+  const dl = byId('deadline').value ? new Date(byId('deadline').value).toISOString() : null;
+  const { error } = await sb.rpc('save_task', { p_id: editing, p_title: byId('title').value, p_description: byId('desc').value, p_attachments: atts, p_deadline: dl, p_audience: byId('aud').value, p_users: rec });
+  if (error) return showMsg(msg, error.message, true); showMsg(msg, 'Task saved. Assignees were notified.', false); clearForm(); loadTasks();
+};
+async function edit(t) {
+  clearForm(); editing = t.id; atts = t.attachments || []; byId('fT').textContent = 'Editing: ' + t.title; byId('title').value = t.title; byId('desc').value = t.description || ''; byId('deadline').value = toLocal(t.deadline); drawAtts();
+  const { data } = await sb.from('task_assignments').select('user_id').eq('task_id', t.id); const ids = (data || []).map(r => r.user_id);
+  if (ids.length < Object.keys(names).length) { byId('aud').value = 'selected'; byId('aud').onchange(); byId('recips').querySelectorAll('input').forEach(c => { c.checked = ids.includes(c.value); }); } scrollTo(0, 0);
+}
+async function loadTasks() {
+  await sb.rpc('mark_overdue_tasks');
+  const { data, error } = await sb.from('tasks').select('*,task_assignments(status)').order('created_at', { ascending: false }); if (error) return showMsg(msg, error.message, true); taskList = data;
+  byId('tasks').replaceChildren(...(data.length ? data.map(t => { const c = s => t.task_assignments.filter(a => a.status === s).length, d = mk('div', 'item', t.title);
+    d.appendChild(mk('small', '', (t.deadline ? 'Due ' + fmtDT(t.deadline) : 'No deadline') + ' · ' + t.task_assignments.length + ' assigned · ' + c('submitted') + ' submitted · ' + c('accepted') + ' accepted · ' + c('overdue') + ' overdue'));
+    const e = mk('button', 'ghost', 'Edit'), s = mk('button', '', 'Submissions'); e.onclick = () => edit(t); s.onclick = () => showSubs(t); d.append(e, s); return d; }) : [mk('p', 'muted', 'No tasks yet.')]));
+}
+async function showSubs(t) {
+  curTask = t; byId('subCard').style.display = 'block'; byId('subT').textContent = 'Submissions: ' + t.title;
+  const { data, error } = await sb.from('task_assignments').select('id,user_id,status,score,task_submissions(submitted_at)').eq('task_id', t.id); if (error) return showMsg(msg, error.message, true);
+  byId('subs').replaceChildren(...data.map(a => { const tr = mk('tr'), st = effStatus(a.status, t.deadline); tr.append(mk('td', '', names[a.user_id] || a.user_id.slice(0, 8)), mk('td', '', STATUS[st]), mk('td', '', a.score || '-'), mk('td', '', a.task_submissions.length));
+    const td = mk('td'); if (a.task_submissions.length) { const b = mk('button', 'ghost', 'Review'); b.onclick = () => review(a); td.appendChild(b); } tr.appendChild(td); return tr; }));
+}
+async function review(a) {
+  curAsg = a; byId('rT').textContent = 'Review: ' + (names[a.user_id] || ''); byId('rMsg').className = 'msg'; byId('dec').value = 'review'; byId('score').value = a.score || ''; byId('fb').value = '';
+  const h = await sb.from('task_submissions').select('*').eq('assignment_id', a.id).order('submitted_at', { ascending: false });
+  byId('rHist').replaceChildren(...(h.data || []).map(s => { const d = mk('div', 'item', s.content || '(file only)'); d.style.whiteSpace = 'pre-wrap'; d.appendChild(mk('small', '', fmtDT(s.submitted_at)));
+    if (s.file_path) { const l = mk('a', '', '📎 file'); l.href = '#'; l.onclick = e => { e.preventDefault(); openFile(s.file_path, 'task-submissions'); }; d.appendChild(l); } return d; }));
+  byId('dlg').showModal();
+}
+byId('rSave').onclick = async () => {
+  const sc = byId('score').value ? Number(byId('score').value) : null;
+  const { error } = await sb.rpc('review_submission', { p_assignment: curAsg.id, p_decision: byId('dec').value, p_score: sc, p_feedback: byId('fb').value.trim() || null });
+  if (error) return showMsg(byId('rMsg'), error.message, true); byId('dlg').close(); showMsg(msg, 'Review saved.', false); showSubs(curTask); loadTasks();
+};
+byId('rClose').onclick = () => byId('dlg').close();
+(async () => {
+  me = await requireApproved(); if (!me) return; const perms = await myPerms();
+  if (!perms.includes('tasks.manage') && !perms.includes('tasks.review')) return (location.href = '/dashboard.html');
+  const m = await sb.rpc('list_members'); (m.data || []).forEach(u => { names[u.id] = u.full_name + ' (' + u.member_code + ')'; });
+  byId('recips').replaceChildren(...Object.keys(names).map(id => { const l = mk('label'), c = mk('input'); c.type = 'checkbox'; c.value = id; l.append(c, document.createTextNode(names[id])); return l; }));
+  loadTasks();
+})();
+
+</script></body></html>

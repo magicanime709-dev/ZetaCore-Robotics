@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><title>Member verification</title><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body>
+<div class="wrap"><div class="card" id="box"><h1>Verifying…</h1></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script>
+<script>
+(async () => {
+  const box = document.getElementById('box'), id = new URLSearchParams(location.search).get('id') || '';
+  const bad = () => box.replaceChildren(el('h1', '', 'Not found'), el('p', 'muted', 'This code is not valid.'));
+  if (!/^[a-f0-9]{32}$/.test(id)) return bad();
+  const { data, error } = await sb.rpc('get_public_profile', { p_qr_id: id });
+  if (error || !data || !data.length) return bad();
+  const p = data[0], nodes = [];
+  const img = safeUrl(p.avatar_url); if (img) { const i = el('img', 'cover'); i.src = img; i.alt = ''; i.style.maxHeight = '160px'; nodes.push(i); }
+  nodes.push(el('h1', '', p.full_name || 'Member'));
+  nodes.push(el('span', 'badge' + (p.is_active ? '' : ' warn'), p.is_active ? '✓ Active member' : '✗ Inactive'));
+  nodes.push(el('p', '', 'Member ID: ' + p.member_code));
+  if (p.is_active && p.roles.length) { const r = el('div'); p.roles.forEach(x => r.appendChild(el('span', 'badge', x))); nodes.push(r); }
+  nodes.push(el('p', 'muted', 'Member since ' + fmtDate(p.member_since)));
+  box.replaceChildren(...nodes);
+})();
+</script></body></html>

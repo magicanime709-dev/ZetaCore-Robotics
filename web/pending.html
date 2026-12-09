@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><title>Account status</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body>
+<div class="wrap"><div class="card"><h1 id="title">Checking…</h1><p id="text" class="muted"></p>
+<button class="ghost" onclick="signOut()">Log out</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script>
+<script>
+(async () => {
+  const p = await getMyProfile();
+  if (!p) return (location.href = '/login.html');
+  if (p.status === 'approved') return (location.href = '/dashboard.html');
+  const t = {
+    pending:   ['Awaiting approval', 'Your registration is being reviewed. You will receive an email when a decision is made.'],
+    rejected:  ['Registration not approved', 'Your registration was not approved. Please contact the organization for details.'],
+    suspended: ['Account suspended', 'Your account is currently inactive. Please contact an administrator.']
+  }[p.status];
+  document.getElementById('title').textContent = t[0];
+  document.getElementById('text').textContent = t[1];
+})();
+</script></body></html>

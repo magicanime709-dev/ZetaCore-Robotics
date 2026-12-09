@@ -1,0 +1,52 @@
+
+
+<!doctype html><html lang="en"><head><title>Registrations</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="wrap wide"><div class="card"><h1>Registration requests</h1>
+<p><a href="/dashboard.html">&larr; Dashboard</a></p>
+<label>Show</label>
+<select id="filter"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="">All</option></select>
+<div id="msg" class="msg"></div>
+<table><thead><tr><th>Name</th><th>Email</th><th>Requested</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/app.js"></script>
+<script>
+const msg = document.getElementById('msg');
+function cell(tr, text) { const td = document.createElement('td'); td.textContent = text; tr.appendChild(td); return td; }
+function btn(label, cls, fn) { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = fn; return b; }
+
+async function sendEmail(userId) {
+  const { data, error } = await sb.functions.invoke('send-decision-email', { body: { user_id: userId } });
+  if (error || data?.error) return showMsg(msg, 'Decision saved, but the email failed: ' + (data?.error || error.message), true);
+  showMsg(msg, 'Done. Decision saved and email sent.', false);
+}
+async function decide(userId, approve) {
+  let reason = null;
+  if (!approve) { const r = prompt('Reason for rejection (shown to the applicant). Leave blank for none:'); if (r === null) return; reason = r.trim() || null; }
+  const { error } = await sb.rpc('review_registration', { p_user: userId, p_approve: approve, p_reason: reason });
+  if (error) return showMsg(msg, error.message, true);
+  await sendEmail(userId); load();
+}
+async function load() {
+  const status = document.getElementById('filter').value;
+  let q = sb.from('registration_requests')
+    .select('user_id,status,reject_reason,email_sent_at,created_at,profiles!user_id(full_name,email)')
+    .order('created_at', { ascending: false });
+  if (status) q = q.eq('status', status);
+  const { data, error } = await q;
+  if (error) return showMsg(msg, error.message, true);
+  const body = document.getElementById('rows'); body.replaceChildren();
+  if (!data.length) { const tr = document.createElement('tr'); cell(tr, 'Nothing here.'); body.appendChild(tr); return; }
+  for (const r of data) {
+    const tr = document.createElement('tr');
+    cell(tr, r.profiles?.full_name || '-'); cell(tr, r.profiles?.email || '-');
+    cell(tr, new Date(r.created_at).toLocaleString());
+    cell(tr, r.status);
+    const act = document.createElement('td');
+    if (r.status === 'pending') { act.append(btn('Approve', 'ok', () => decide(r.user_id, true)), btn('Reject', 'bad', () => decide(r.user_id, false))); }
+    else if (!r.email_sent_at) act.append(btn('Send email', 'ghost', async () => { await sendEmail(r.user_id); load(); }));
+    tr.appendChild(act); body.appendChild(tr);
+  }
+}
+document.getElementById('filter').onchange = load;
+requirePermission('users.approve').then(p => { if (p) load(); });
+</script></body></html>

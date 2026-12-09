@@ -1,0 +1,78 @@
+
+<!doctype html><html lang="en"><head><title>Manage blog</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page"><div class="card"><h1>Manage blog</h1><p><a href="/dashboard.html">&larr; Dashboard</a></p>
+<div id="msg" class="msg"></div>
+<h2 id="formTitle" style="font-size:1.1rem">New article</h2>
+<label>Title</label><input id="title" maxlength="150">
+<div class="form-row"><div><label>URL slug (letters, numbers, hyphens)</label><input id="slug" pattern="[a-z0-9-]+" maxlength="100"></div>
+<div><label>Status</label><select id="status"><option value="draft">Draft</option><option value="published">Published</option></select></div></div>
+<label>Cover image (JPG/PNG/WebP, max 3 MB)</label><input id="file" type="file" accept="image/jpeg,image/png,image/webp">
+<img id="preview" class="cover" style="display:none" alt="">
+<label>Content (blank line = new paragraph)</label><textarea id="content"></textarea>
+<button id="save">Save article</button> <button class="ghost" id="reset">New / clear</button> <button class="ghost" id="rmCover">Remove cover</button>
+</div>
+<div class="card" style="margin-top:16px"><h1>All articles</h1>
+<table><thead><tr><th>Title</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/app.js"></script><script src="/js/public.js"></script>
+<script>
+const msg = document.getElementById('msg'), $ = id => document.getElementById(id);
+let editingId = null, coverUrl = null, posts = [];
+
+function slugify(t) { const s = t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); return s || 'post-' + Math.random().toString(36).slice(2, 8); }
+function setCover(u) { coverUrl = u; const p = $('preview'); if (safeUrl(u)) { p.src = u; p.style.display = 'block'; } else { p.removeAttribute('src'); p.style.display = 'none'; } }
+function resetForm() { editingId = null; $('formTitle').textContent = 'New article'; ['title','slug','content'].forEach(i => $(i).value = ''); $('status').value = 'draft'; $('file').value = ''; setCover(null); }
+
+$('title').addEventListener('input', () => { if (!editingId && !$('slug').dataset.touched) $('slug').value = slugify($('title').value); });
+$('slug').addEventListener('input', () => { $('slug').dataset.touched = '1'; });
+$('reset').onclick = () => { resetForm(); delete $('slug').dataset.touched; };
+$('rmCover').onclick = () => setCover(null);
+
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0]; if (!f) return;
+  if (!['image/jpeg','image/png','image/webp'].includes(f.type) || f.size > 3145728) return showMsg(msg, 'Image must be JPG/PNG/WebP and under 3 MB.', true);
+  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.type];
+  const path = crypto.randomUUID() + '.' + ext;
+  const { error } = await sb.storage.from('blog-images').upload(path, f, { contentType: f.type });
+  if (error) return showMsg(msg, 'Upload failed: ' + error.message, true);
+  setCover(sb.storage.from('blog-images').getPublicUrl(path).data.publicUrl);
+  showMsg(msg, 'Image uploaded. Remember to click Save.', false);
+});
+
+$('save').onclick = async () => {
+  const title = $('title').value.trim(), slug = ($('slug').value.trim() || slugify(title)), content = $('content').value.trim();
+  if (!title || !content) return showMsg(msg, 'Title and content are required.', true);
+  if (!/^[a-z0-9-]+$/.test(slug)) return showMsg(msg, 'Slug may only contain lowercase letters, numbers and hyphens.', true);
+  const row = { title, slug, content, status: $('status').value, cover_image_url: coverUrl };
+  const { error } = editingId ? await sb.from('blog_posts').update(row).eq('id', editingId) : await sb.from('blog_posts').insert(row);
+  if (error) return showMsg(msg, error.code === '23505' ? 'That slug is already used. Choose another.' : error.message, true);
+  showMsg(msg, 'Saved.', false); resetForm(); delete $('slug').dataset.touched; load();
+};
+
+function edit(p) {
+  editingId = p.id; $('formTitle').textContent = 'Editing: ' + p.title;
+  $('title').value = p.title; $('slug').value = p.slug; $('slug').dataset.touched = '1';
+  $('content').value = p.content; $('status').value = p.status; setCover(p.cover_image_url); scrollTo(0, 0);
+}
+async function del(p) {
+  if (!confirm('Delete "' + p.title + '" permanently?')) return;
+  const { error } = await sb.from('blog_posts').delete().eq('id', p.id);
+  if (error) return showMsg(msg, error.message, true);
+  if (editingId === p.id) resetForm(); load();
+}
+async function load() {
+  const { data, error } = await sb.from('blog_posts').select('*').order('created_at', { ascending: false });
+  if (error) return showMsg(msg, error.message, true);
+  posts = data; const body = $('rows'); body.replaceChildren();
+  if (!data.length) { const tr = el('tr'); tr.appendChild(el('td', '', 'No articles yet.')); body.appendChild(tr); }
+  for (const p of data) {
+    const tr = el('tr');
+    const t = el('td'); if (p.status === 'published') { const a = el('a', '', p.title); a.href = '/blog-post.html?slug=' + encodeURIComponent(p.slug); t.appendChild(a); } else t.textContent = p.title;
+    tr.append(t, el('td', '', p.status), el('td', '', fmtDate(p.published_at || p.created_at)));
+    const act = el('td');
+    const e = el('button', 'ghost', 'Edit'); e.onclick = () => edit(p);
+    const d = el('button', 'bad', 'Delete'); d.onclick = () => del(p);
+    act.append(e, d); tr.appendChild(act); body.appendChild(tr);
+  }
+}
+requirePermission('blog.manage').then(p => { if (p) load(); });
+</script></body></html>

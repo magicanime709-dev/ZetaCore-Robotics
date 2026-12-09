@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><title>My attendance</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page">
+<div class="card"><h1>My attendance</h1><div id="msg" class="msg"></div><p class="big" id="sum"></p>
+<table><thead><tr><th>Date</th><th>Status</th><th>Note</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<script>
+
+(async () => {
+  const me = await requireApproved(); if (!me) return;
+  const { data, error } = await sb.from('attendance_records').select('status,notes,attendance_sessions(activity_date)').eq('user_id', me.id);
+  if (error) return showMsg(byId('msg'), error.message, true);
+  data.sort((a, b) => b.attendance_sessions.activity_date.localeCompare(a.attendance_sessions.activity_date));
+  const p = data.filter(r => r.status === 'present').length; byId('sum').textContent = data.length ? 'Present ' + p + ' of ' + data.length + ' (' + Math.round(p * 100 / data.length) + '%)' : 'No attendance recorded yet.';
+  byId('rows').replaceChildren(...data.map(r => { const tr = mk('tr'); tr.append(mk('td', '', r.attendance_sessions.activity_date), mk('td', '', r.status), mk('td', '', r.notes || '')); return tr; }));
+})();
+
+</script></body></html>

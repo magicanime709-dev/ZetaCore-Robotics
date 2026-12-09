@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><title>Cashier</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page">
+<div class="tabs"><button id="tAtt" class="on">Attendance</button><button id="tPay">Payments</button></div>
+<div id="attSec" class="card" style="margin-top:12px"><h1>Attendance</h1><div id="attMsg" class="msg"></div>
+<div class="inline"><label>From</label><input type="date" id="aFrom"><label>To</label><input type="date" id="aTo"><select id="aMember"><option value="">All members</option></select>
+<button id="aLoad">Load</button><button id="aGen" class="ghost">Generate sessions from schedule</button><button id="aPost" class="ghost">Post summary to activity feed</button></div>
+<p class="muted">Click a cell to cycle: blank → present → absent → blank. Right-click a recorded cell to add a note. Sessions follow the schedule set in Settings.</p>
+<div class="sheet"><table id="grid"></table></div></div>
+<div id="paySec" class="card" style="margin-top:12px;display:none"><h1>Payments</h1><div id="payMsg" class="msg"></div>
+<div class="form-row"><div><label>Member</label><select id="pMember"></select></div><div><label>Activity date</label><select id="pDate"></select></div></div>
+<div class="form-row"><div><label>Amount received (BDT)</label><input id="pAmount" type="number" step="0.01" min="0.01"></div><div><label>Notes</label><input id="pNotes" maxlength="200"></div></div>
+<button id="pSave" class="ok">Record payment</button><hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+<div class="inline"><label>From</label><input type="date" id="fFrom"><label>To</label><input type="date" id="fTo"><select id="fMember"><option value="">All members</option></select><button id="fLoad">Filter</button><button class="ghost" id="csv">Export CSV</button></div>
+<div class="cols"><div><h2>Daily totals</h2><div id="daily"></div></div><div><h2>Monthly totals</h2><div id="monthly"></div><p class="big" id="net"></p></div></div>
+<div class="sheet" style="margin-top:12px"><table><thead><tr><th>Ref</th><th>Activity date</th><th>Member</th><th>Amount</th><th>Type</th><th>Notes</th><th>Recorded by</th><th>At</th><th></th></tr></thead><tbody id="hist"></tbody></table></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<script>
+
+let me, names = {}, cols = [], recs = {}, rows = [];
+const iso = d => d.toISOString().slice(0, 10), lab = id => names[id] || String(id).slice(0, 8);
+function opt(sel, v, t) { const o = mk('option', '', t); o.value = v; sel.appendChild(o); }
+function tab(n) { byId('attSec').style.display = n === 'att' ? 'block' : 'none'; byId('paySec').style.display = n === 'pay' ? 'block' : 'none'; byId('tAtt').className = n === 'att' ? 'on' : ''; byId('tPay').className = n === 'pay' ? 'on' : ''; if (n === 'pay') loadPay(); }
+byId('tAtt').onclick = () => tab('att'); byId('tPay').onclick = () => tab('pay');
+
+// ---------- Attendance ----------
+async function loadAtt() {
+  const from = byId('aFrom').value, to = byId('aTo').value, msg = byId('attMsg');
+  if (!from || !to || (new Date(to) - new Date(from)) / 864e5 > 92) return showMsg(msg, 'Choose a date range of at most 92 days.', true);
+  const s = await sb.from('attendance_sessions').select('id,activity_date').gte('activity_date', from).lte('activity_date', to).order('activity_date');
+  if (s.error) return showMsg(msg, s.error.message, true); cols = s.data;
+  const r = await sb.from('attendance_records').select('session_id,user_id,status,notes,attendance_sessions!inner(activity_date)').gte('attendance_sessions.activity_date', from).lte('attendance_sessions.activity_date', to);
+  if (r.error) return showMsg(msg, r.error.message, true);
+  recs = {}; r.data.forEach(x => { recs[x.session_id + '|' + x.user_id] = x; }); msg.className = 'msg'; drawAtt();
+}
+function drawAtt() {
+  const g = byId('grid'), only = byId('aMember').value, users = Object.keys(names).filter(id => !only || id === only);
+  const head = mk('tr'); head.appendChild(mk('th', '', 'Member'));
+  cols.forEach(c => { const th = mk('th', '', new Date(c.activity_date + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ');
+    const b = mk('button', 'ghost cell', 'All ✓'); b.title = 'Mark everyone without a record as present'; b.onclick = async () => { const { error } = await sb.rpc('mark_session_all', { p_session: c.id, p_status: 'present' }); if (error) return showMsg(byId('attMsg'), error.message, true); loadAtt(); }; th.appendChild(b); head.appendChild(th); });
+  ['Present', 'Absent', '%'].forEach(t => head.appendChild(mk('th', '', t)));
+  const body = [];
+  users.forEach(u => { const tr = mk('tr'); tr.appendChild(mk('td', '', lab(u))); let p = 0, a = 0;
+    cols.forEach(c => { const rec = recs[c.id + '|' + u], td = mk('td'), b = mk('button', 'cell' + (rec ? (rec.status === 'present' ? ' p' : ' a') : ''), rec ? (rec.status === 'present' ? '✓' : '✗') : '·');
+      if (rec) { rec.status === 'present' ? p++ : a++; if (rec.notes) b.title = rec.notes; }
+      b.onclick = () => setCell(c.id, u, rec); b.oncontextmenu = (e) => { e.preventDefault(); if (!rec) return; const n = prompt('Note for this record:', rec.notes || ''); if (n !== null) setCell(c.id, u, rec, rec.status, n.trim() || null); };
+      td.appendChild(b); tr.appendChild(td); });
+    tr.append(mk('td', '', p), mk('td', '', a), mk('td', '', (p + a) ? Math.round(p * 100 / (p + a)) + '%' : '-')); body.push(tr); });
+  g.replaceChildren(mk('thead'), mk('tbody')); g.tHead.appendChild(head); g.tBodies[0].replaceChildren(...body);
+  if (!cols.length) showMsg(byId('attMsg'), 'No sessions in this range. Click "Generate sessions from schedule".', false);
+}
+async function setCell(session, user, rec, status, note) {
+  const next = status || (!rec ? 'present' : rec.status === 'present' ? 'absent' : 'clear');
+  const { error } = await sb.rpc('mark_attendance', { p_session: session, p_user: user, p_status: next, p_notes: note === undefined ? null : note });
+  if (error) return showMsg(byId('attMsg'), error.message, true);
+  const k = session + '|' + user; if (next === 'clear') delete recs[k]; else recs[k] = { ...(recs[k] || {}), session_id: session, user_id: user, status: next, notes: note === undefined ? (recs[k] || {}).notes : note };
+  drawAtt();
+}
+byId('aLoad').onclick = loadAtt; byId('aMember').onchange = drawAtt;
+byId('aGen').onclick = async () => { const { data, error } = await sb.rpc('generate_attendance_sessions', { p_from: byId('aFrom').value, p_to: byId('aTo').value }); if (error) return showMsg(byId('attMsg'), error.message, true); showMsg(byId('attMsg'), data + ' new session(s) created.', false); loadAtt(); };
+
+byId('aPost').onclick = async () => {
+  const withRecs = cols.filter(c => Object.keys(recs).some(k => k.startsWith(c.id + '|'))).map(c => c.activity_date), def = withRecs[withRecs.length - 1] || '';
+  const d = prompt('Post an attendance summary for which date (YYYY-MM-DD)?', def); if (!d) return;
+  const { error } = await sb.rpc('post_attendance_summary', { p_date: d.trim() });
+  showMsg(byId('attMsg'), error ? error.message : 'Summary posted to the activity feed.', !!error);
+};
+// ---------- Payments ----------
+const csvText = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+byId('pSave').onclick = async () => {
+  const msg = byId('payMsg'), amt = Number(byId('pAmount').value), member = byId('pMember').value, date = byId('pDate').value;
+  if (!member || !date) return showMsg(msg, 'Select a member and an activity date.', true);
+  if (!(amt > 0) || Math.round(amt * 100) / 100 !== amt) return showMsg(msg, 'Enter a positive amount with at most 2 decimals.', true);
+  if (!confirm('Record ৳' + amt.toFixed(2) + ' from ' + lab(member) + '? Payments cannot be edited, only corrected.')) return;
+  const { error } = await sb.from('financial_transactions').insert({ member_id: member, activity_date: date, amount_bdt: amt, notes: byId('pNotes').value.trim() || null, created_by: me.id });
+  if (error) return showMsg(msg, error.message, true);
+  byId('pAmount').value = ''; byId('pNotes').value = ''; showMsg(msg, 'Payment recorded.', false); loadPay();
+};
+function totals(box, key) {
+  const m = {}; rows.forEach(r => { const k = key(r); m[k] = (m[k] || 0) + Number(r.amount_bdt); });
+  const ks = Object.keys(m).sort().reverse(); if (!ks.length) return box.replaceChildren(mk('p', 'muted', 'No data.'));
+  box.replaceChildren(...ks.map(k => { const d = mk('div', 'item', k + ': ৳' + m[k].toFixed(2)); return d; }));
+}
+async function loadPay() {
+  const msg = byId('payMsg'); let q = sb.from('financial_transactions').select('*').order('created_at', { ascending: false }).limit(1000);
+  if (byId('fFrom').value) q = q.gte('activity_date', byId('fFrom').value); if (byId('fTo').value) q = q.lte('activity_date', byId('fTo').value); if (byId('fMember').value) q = q.eq('member_id', byId('fMember').value);
+  const { data, error } = await q; if (error) return showMsg(msg, error.message, true); rows = data;
+  const corrected = new Set(rows.filter(r => r.corrects_id).map(r => r.corrects_id));
+  byId('hist').replaceChildren(...rows.map(r => { const tr = mk('tr'); tr.append(mk('td', '', r.reference), mk('td', '', r.activity_date), mk('td', '', lab(r.member_id)), mk('td', '', Number(r.amount_bdt).toFixed(2)), mk('td', '', r.kind + (corrected.has(r.id) ? ' (corrected)' : '')), mk('td', '', r.notes || ''), mk('td', '', lab(r.created_by)), mk('td', '', fmtDT(r.created_at)));
+    const td = mk('td'); if (r.kind === 'payment' && !corrected.has(r.id)) { const b = mk('button', 'bad', 'Correct'); b.onclick = async () => { const why = prompt('Reason for reversing this payment (a reversing entry will be added; the original stays):'); if (!why) return; const x = await sb.rpc('correct_transaction', { p_id: r.id, p_notes: why }); if (x.error) return showMsg(msg, x.error.message, true); showMsg(msg, 'Reversal recorded. Now record the corrected payment if needed.', false); loadPay(); }; td.appendChild(b); }
+    tr.appendChild(td); return tr; }));
+  totals(byId('daily'), r => r.activity_date); totals(byId('monthly'), r => r.activity_date.slice(0, 7));
+  byId('net').textContent = 'Net total: ৳' + rows.reduce((s, r) => s + Number(r.amount_bdt), 0).toFixed(2) + (rows.length === 1000 ? ' (first 1000 rows)' : '');
+}
+byId('fLoad').onclick = loadPay;
+byId('csv').onclick = () => {
+  const head = ['reference', 'activity_date', 'member_code_name', 'amount_bdt', 'type', 'notes', 'recorded_by', 'recorded_at'];
+  const lines = [head.join(',')].concat(rows.map(r => [csvText(r.reference), csvText(r.activity_date), csvText(lab(r.member_id)), Number(r.amount_bdt).toFixed(2), csvText(r.kind), csvText(r.notes), csvText(lab(r.created_by)), csvText(r.created_at)].join(',')));
+  const a = mk('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' })); a.download = 'payments-' + iso(new Date()) + '.csv'; a.click();
+};
+
+(async () => {
+  me = await requireApproved(); if (!me) return;
+  const perms = await myPerms(), canA = perms.includes('attendance.manage'), canP = perms.includes('finance.manage');
+  if (!canA && !canP) return (location.href = '/dashboard.html');
+  byId('tAtt').style.display = canA ? 'inline-block' : 'none'; byId('tPay').style.display = canP ? 'inline-block' : 'none';
+  const m = await sb.rpc('list_members'); (m.data || []).forEach(u => { names[u.id] = u.full_name + ' (' + u.member_code + ')'; });
+  ['aMember', 'pMember', 'fMember'].forEach(id => Object.keys(names).forEach(k => opt(byId(id), k, names[k])));
+  const t = new Date(), a = new Date(); a.setDate(t.getDate() - 30); const b = new Date(); b.setDate(t.getDate() + 14);
+  byId('aFrom').value = iso(a); byId('aTo').value = iso(b); byId('fFrom').value = iso(new Date(t.getFullYear(), t.getMonth(), 1));
+  const s = await sb.from('attendance_sessions').select('activity_date').order('activity_date', { ascending: false }).limit(120); (s.data || []).forEach(x => opt(byId('pDate'), x.activity_date, x.activity_date));
+  if (canA) { tab('att'); loadAtt(); } else tab('pay');
+  if (!canA) { byId('tAtt').style.display = 'none'; }
+})();
+
+</script></body></html>

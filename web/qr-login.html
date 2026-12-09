@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><title>Log in with QR</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body>
+<div class="wrap"><div class="card"><h1>Log in with QR</h1>
+<div id="step1"><p class="muted">On a device where you are already logged in, open Dashboard &rarr; Private login QR &rarr; Show login QR. Then scan it here.</p>
+<video id="vid" playsinline muted style="width:100%;display:none;border-radius:8px"></video><canvas id="cv" style="display:none"></canvas>
+<button id="cam">Scan with camera</button>
+<label>Or paste the QR link</label><input id="paste" autocomplete="off"><button id="go" class="ghost">Continue</button></div>
+<div id="step2" style="display:none"><p>Waiting for approval on your other device&hellip;</p><p class="big" id="code" style="font-size:2.4rem;letter-spacing:6px"></p>
+<p class="muted">Make sure this code matches the one on your other device, then tap Approve there.</p><button class="ghost" id="cancel">Cancel</button></div>
+<div id="msg" class="msg"></div><p class="muted"><a href="/login.html">Back to password login</a></p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="/js/config.js"></script><script src="/js/auth.js"></script>
+<script>
+const g = id => document.getElementById(id), msg = g('msg'); let timer = null, stream = null, busy = false;
+const tokenFrom = s => { const m = String(s || '').match(/[a-f0-9]{64}/i); return m ? m[0].toLowerCase() : null; };
+function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; g('vid').style.display = 'none'; }
+function reset(text) { clearInterval(timer); stopCam(); busy = false; g('step1').style.display = 'block'; g('step2').style.display = 'none'; if (text) showMsg(msg, text, true); }
+async function redeem(token) {
+  if (busy) return; busy = true; stopCam(); history.replaceState(null, '', location.pathname); msg.className = 'msg';
+  const { data, error } = await sb.functions.invoke('qr-redeem', { body: { token } });
+  if (error || !data || data.error) return reset('This QR code is invalid or has expired. Show a fresh one on your other device.');
+  g('step1').style.display = 'none'; g('step2').style.display = 'block'; g('code').textContent = data.verify_code;
+  let tries = 0;
+  timer = setInterval(async () => {
+    if (++tries > 70) return reset('The request timed out. Please try again.');
+    const r = await sb.functions.invoke('qr-poll', { body: { request_id: data.request_id, poll_secret: data.poll_secret } });
+    const s = r.data && r.data.status; if (!s || s === 'waiting') return;
+    clearInterval(timer);
+    if (s === 'approved') {
+      const { error: e2 } = await sb.auth.verifyOtp({ token_hash: r.data.token_hash, type: 'magiclink' });
+      return e2 ? reset('Sign-in failed: ' + e2.message) : (location.href = '/dashboard.html');
+    }
+    reset(s === 'denied' ? 'The request was denied.' : 'The request expired. Please try again.');
+  }, 2000);
+}
+function scanLoop() {
+  if (!stream) return; const v = g('vid'), cv = g('cv');
+  if (v.readyState === v.HAVE_ENOUGH_DATA && typeof jsQR === 'function') {
+    cv.width = v.videoWidth; cv.height = v.videoHeight; const ctx = cv.getContext('2d'); ctx.drawImage(v, 0, 0);
+    const img = ctx.getImageData(0, 0, cv.width, cv.height), c = jsQR(img.data, img.width, img.height), t = c && tokenFrom(c.data);
+    if (t) return redeem(t);
+  }
+  requestAnimationFrame(scanLoop);
+}
+g('cam').onclick = async () => {
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); g('vid').srcObject = stream; g('vid').style.display = 'block'; await g('vid').play(); scanLoop(); }
+  catch (e) { showMsg(msg, 'Camera is unavailable. Paste the QR link instead.', true); }
+};
+g('go').onclick = () => { const t = tokenFrom(g('paste').value); t ? redeem(t) : showMsg(msg, 'That does not look like a login QR link.', true); };
+g('cancel').onclick = () => reset();
+const fromHash = tokenFrom(location.hash); if (fromHash) redeem(fromHash);
+</script></body></html>

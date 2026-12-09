@@ -1,0 +1,11 @@
+github
+Project name: magicanime709-dev's Project
+Pass: SB5841S5@()
+
+
+Email API: re_Zrx7CPS6_L8N2Ycoirypqq9bnQ8kUwPZv
+
+npx supabase login: Token cli_mdsha@DESK-OF-SHAHADAT_1796823067 created successfully.
+
+// Command
+npx supabase secrets set RESEND_API_KEY=re_Zrx7CPS6_L8N2Ycoirypqq9bnQ8kUwPZv EMAIL_FROM=onboarding@resend.dev 

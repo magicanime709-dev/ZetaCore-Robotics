@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><title>Audit log</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
+<div class="page">
+<div class="card"><h1>Audit log</h1><p class="muted">Private and append-only. Newest 200 entries.</p><div id="msg" class="msg"></div>
+<table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<script>
+
+(async () => {
+  if (!(await requirePermission('audit.view'))) return;
+  const [a, p] = await Promise.all([sb.from('audit_logs').select('*').order('id', { ascending: false }).limit(200), sb.from('profiles').select('id,full_name')]);
+  if (a.error) return showMsg(byId('msg'), a.error.message, true);
+  const names = Object.fromEntries((p.data || []).map(x => [x.id, x.full_name]));
+  byId('rows').replaceChildren(...a.data.map(r => { const tr = mk('tr'), d = mk('pre', 'd', JSON.stringify(r.details || {}).slice(0, 240)), td = mk('td'); td.appendChild(d);
+    tr.append(mk('td', '', fmtDT(r.created_at)), mk('td', '', r.actor_id ? (names[r.actor_id] || r.actor_id.slice(0, 8)) : 'system'), mk('td', '', r.action), td); return tr; }));
+})();
+
+</script></body></html>
