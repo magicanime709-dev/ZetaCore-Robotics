@@ -9,20 +9,28 @@ async function getOrg() {
   (data || []).forEach(r => { o[r.key] = r.value; });
   return o;
 }
+function markActiveLinks(root) {
+  const current = location.pathname;
+  root.querySelectorAll('a[href]').forEach(a => {
+    try { if (new URL(a.href, location.origin).pathname === current) a.classList.add('active'); } catch (_) {}
+  });
+}
 async function renderNav() {
   const org = await getOrg();
   const { data: { session } } = await sb.auth.getSession();
   const h = el('header', 'site-header'), inn = el('div', 'in');
-  const brand = el('a', 'brand', org.org_name); brand.href = '/index.html';
+  const brand = el('a', 'brand', org.org_name || 'ZetaCore'); brand.href = '/index.html';
   inn.appendChild(brand);
   const links = [['Home', '/index.html'], ['About', '/about.html'], ['Blog', '/blog.html']];
-  links.push(session ? ['Dashboard', '/dashboard.html'] : ['Log in', '/login.html']);
-  if (!session) links.push(['Register', '/register.html']);
+  links.push(session ? ['Workspace', '/dashboard.html'] : ['Log in', '/login.html']);
+  if (!session) links.push(['Join the community', '/register.html']);
   for (const [t, u] of links) { const a = el('a', '', t); a.href = u; inn.appendChild(a); }
   h.appendChild(inn);
-  document.getElementById('nav').replaceChildren(h);
+  markActiveLinks(h);
+  const target = document.getElementById('nav');
+  if (target) target.replaceChildren(h);
   const f = document.getElementById('foot');
-  if (f) f.textContent = '© ' + new Date().getFullYear() + ' ' + org.org_name;
+  if (f) f.textContent = '© ' + new Date().getFullYear() + ' ' + org.org_name + ' · Built by the community.';
   return org;
 }
 function postCard(p) {
