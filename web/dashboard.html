@@ -1,130 +1,194 @@
-<!doctype html><html lang="en"><head><title>Dashboard</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body><div id="appnav"></div>
-<div class="page">
-<div class="card"><h1 id="hello">Loading…</h1><div id="badges"></div><p class="muted" id="pMeta"></p></div>
-<div id="qrReq"></div><div class="cols">
-<div class="card"><h2>My profile</h2><label>Full name</label><input id="pName"><label>Phone</label><input id="pPhone"><label>About me</label><textarea id="pBio" style="min-height:70px"></textarea>
-<button id="pSave">Save profile</button><div id="pMsg" class="msg"></div></div>
-<div class="card"><h2>Notifications <span id="unread" class="badge"></span></h2><div id="notifBox"></div><button class="ghost" id="readAll">Mark all as read</button></div>
-<div class="card"><h2>Announcements</h2><div id="annBox"></div></div>
-<div class="card"><h2>Recent organizational activity</h2><div id="feedBox"></div></div>
-<div class="card"><h2>My tasks</h2><div id="taskBox"></div></div>
-<div class="card"><h2>Attendance summary</h2><div id="attBox"></div></div>
-<div class="card"><h2>Payment history (BDT)</h2><div id="payBox"></div></div>
-<div class="card"><h2>My public QR</h2><div id="qrPublic"></div><p class="muted" id="qrUrl" style="word-break:break-all"></p><p class="muted">Scanning shows your verified name, member ID, roles and active status. It contains no private data and never changes.</p><h2>Private login QR</h2><p class="muted">Log in on another device without a password. The new device must be approved here, and each code lasts 60 seconds. Never share a photo of it.</p><div id="qrWrap" style="display:none"><div id="qrPrivate"></div><p class="muted" id="qrExp"></p></div><button id="qrShow">Show login QR</button> <button id="qrRevoke" class="bad">Revoke all</button><div id="qrMsg" class="msg"></div></div>
-</div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Member workspace</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f7f9"><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="appnav"></div>
+<main class="dashboard">
+  <header class="dash-heading">
+    <div><p class="dash-kicker">Member workspace / Overview</p><h1 id="hello">Welcome back</h1><p class="muted" id="pMeta">Your ZetaCore membership at a glance.</p></div>
+    <div class="dash-member"><span class="dash-avatar" id="avatarMark">Z</span><span><strong id="memberName">Member</strong><small id="memberCode">Member profile</small></span></div>
+  </header>
+
+  <section class="dash-banner">
+    <div><h2>A place to build what comes next.</h2><p>Your projects, updates and membership details—together in one place.</p></div>
+    <div class="banner-mark" aria-hidden="true">ZC / 01</div>
+  </section>
+
+  <section class="dash-stats" aria-label="Membership summary">
+    <article class="stat"><span class="stat-label">Attendance</span><strong class="stat-value" id="statAttendance">—</strong><span class="stat-sub">Your recorded presence</span></article>
+    <article class="stat"><span class="stat-label">Active tasks</span><strong class="stat-value" id="statTasks">—</strong><span class="stat-sub">Assigned and in progress</span></article>
+    <article class="stat"><span class="stat-label">Unread updates</span><strong class="stat-value" id="statUnread">—</strong><span class="stat-sub">Notifications waiting for you</span></article>
+  </section>
+
+  <div id="qrReq"></div>
+
+  <section class="dash-grid">
+    <div class="dash-main">
+      <section class="card dash-panel">
+        <div class="panel-head"><h2>Announcements</h2><span class="panel-note">From the organization</span></div>
+        <div id="annBox" class="dash-feed"><p class="dash-empty">Loading announcements…</p></div>
+      </section>
+      <section class="card dash-panel">
+        <div class="panel-head"><h2>My tasks</h2><a class="panel-note" href="/tasks/my-tasks.html">View all ↗</a></div>
+        <div id="taskBox"><p class="dash-empty">Loading your tasks…</p></div>
+      </section>
+      <section class="card dash-panel">
+        <div class="panel-head"><h2>Community activity</h2><span class="panel-note">Recent moments</span></div>
+        <div id="feedBox" class="dash-feed"><p class="dash-empty">Loading activity…</p></div>
+      </section>
+      <section class="card dash-panel">
+        <div class="panel-head"><h2>Payment history</h2><span class="panel-note">Amounts in BDT</span></div>
+        <div id="payBox"><p class="dash-empty">Loading payment history…</p></div>
+      </section>
+    </div>
+
+    <aside class="dash-side">
+      <section class="card dash-panel">
+        <div class="panel-head"><h2>Notifications</h2><span id="unread" class="badge">0</span></div>
+        <div id="notifBox"><p class="dash-empty">Loading notifications…</p></div>
+        <button class="ghost" id="readAll">Mark all as read</button>
+      </section>
+
+      <section class="card dash-panel profile-panel">
+        <div class="panel-head"><h2>Your profile</h2><span class="panel-note">Keep it current</span></div>
+        <div class="profile-fields">
+          <div class="full"><label for="pName">Full name</label><input id="pName" autocomplete="name"></div>
+          <div class="full"><label for="pPhone">Phone</label><input id="pPhone" type="tel" autocomplete="tel"></div>
+          <div class="full"><label for="pBio">A little about you</label><textarea id="pBio" rows="3"></textarea></div>
+        </div>
+        <button id="pSave">Save profile</button><div id="pMsg" class="msg"></div>
+        <div style="margin-top:18px"><span class="panel-note">MEMBERSHIP ROLES</span><div id="badges" style="margin-top:8px"></div></div>
+      </section>
+
+      <section class="card dash-panel">
+        <div class="panel-head"><h2>Attendance</h2><a class="panel-note" href="/attendance.html">Details ↗</a></div>
+        <div id="attBox"><p class="dash-empty">Loading attendance…</p></div>
+      </section>
+
+      <section class="card dash-panel">
+        <div class="panel-head"><h2>Your member QR</h2><span class="panel-note">Identity &amp; access</span></div>
+        <div class="qr-grid">
+          <div class="qr-tile"><h3>Public profile</h3><div id="qrPublic"></div><p>Shows verified member details. Safe to share.</p><p class="muted" id="qrUrl"></p></div>
+          <div class="qr-tile"><h3>Private login</h3><div id="qrWrap" style="display:none"><div id="qrPrivate"></div><p class="muted" id="qrExp"></p></div><p>One-time device sign-in. Keep this code private.</p><button id="qrShow">Show login QR</button><button id="qrRevoke" class="bad">Revoke all codes</button><div id="qrMsg" class="msg"></div></div>
+        </div>
+      </section>
+    </aside>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script><script src="/js/app.js"></script>
 <script>
-
 let me;
-const STATUS = { assigned: 'Assigned', in_progress: 'In Progress', submitted: 'Submitted', under_review: 'Under Review', accepted: 'Accepted', revision_required: 'Revision Required', overdue: 'Overdue' };
-async function run(id, fn) { try { await fn(); } catch (e) { byId(id).replaceChildren(mk('p', 'muted', 'Could not load: ' + (e.message || e))); } }
-function empty(id, t) { byId(id).replaceChildren(mk('p', 'muted', t)); }
-
-async function loadHeader() {
-  byId('hello').textContent = 'Welcome, ' + (me.full_name || me.email);
-  byId('pMeta').textContent = 'Member ID ' + me.member_code + ' · ' + me.email;
-  byId('pName').value = me.full_name || ''; byId('pPhone').value = me.phone || ''; byId('pBio').value = me.bio || '';
-  const { data, error } = await sb.from('user_roles').select('roles(key,name)').eq('user_id', me.id);
-  if (error) throw error;
-  byId('badges').replaceChildren(...(data || []).map(r => mk('span', 'badge', r.roles.name)));
+const STATUS={assigned:'Assigned',in_progress:'In Progress',submitted:'Submitted',under_review:'Under Review',accepted:'Accepted',revision_required:'Revision Required',overdue:'Overdue'};
+async function run(id,fn){try{await fn()}catch(e){byId(id).replaceChildren(mk('p','dash-empty','Could not load: '+(e.message||e)))}}
+function empty(id,t){byId(id).replaceChildren(mk('p','dash-empty',t))}
+async function loadHeader(){
+ byId('hello').textContent='Welcome back, '+(me.full_name||me.email);
+ byId('pMeta').textContent='Member ID '+me.member_code+' · '+me.email;
+ byId('memberName').textContent=me.full_name||me.email;
+ byId('memberCode').textContent='Member ID '+me.member_code;
+ byId('avatarMark').textContent=(me.full_name||me.email||'Z').trim().charAt(0).toUpperCase();
+ byId('pName').value=me.full_name||'';byId('pPhone').value=me.phone||'';byId('pBio').value=me.bio||'';
+ const {data,error}=await sb.from('user_roles').select('roles(key,name)').eq('user_id',me.id);
+ if(error)throw error;
+ byId('badges').replaceChildren(...(data||[]).map(r=>mk('span','badge',r.roles.name)));
 }
-byId('pSave').onclick = async () => {
-  const { error } = await sb.from('profiles').update({ full_name: byId('pName').value.trim(), phone: byId('pPhone').value.trim() || null, bio: byId('pBio').value.trim() || null }).eq('id', me.id);
-  showMsg(byId('pMsg'), error ? error.message : 'Profile saved.', !!error);
-  if (!error) { me.full_name = byId('pName').value.trim(); byId('hello').textContent = 'Welcome, ' + me.full_name; }
+byId('pSave').onclick=async()=>{
+ const {error}=await sb.from('profiles').update({full_name:byId('pName').value.trim(),phone:byId('pPhone').value.trim()||null,bio:byId('pBio').value.trim()||null}).eq('id',me.id);
+ showMsg(byId('pMsg'),error?error.message:'Profile saved.',!!error);
+ if(!error){me.full_name=byId('pName').value.trim();byId('hello').textContent='Welcome back, '+me.full_name;byId('memberName').textContent=me.full_name;byId('avatarMark').textContent=(me.full_name||'Z').charAt(0).toUpperCase()}
 };
-async function loadNotifs() {
-  const { data, error } = await sb.from('notifications').select('id,title,body,read_at,created_at').eq('user_id', me.id).order('created_at', { ascending: false }).limit(20);
-  if (error) throw error;
-  const n = data.filter(x => !x.read_at).length;
-  byId('unread').textContent = n ? n + ' new' : '0'; if (!data.length) return empty('notifBox', 'No notifications.');
-  byId('notifBox').replaceChildren(...data.map(x => {
-    const d = mk('div', 'item' + (x.read_at ? '' : ' unread'), x.title);
-    d.appendChild(mk('small', '', (x.body ? x.body + ' · ' : '') + fmtDT(x.created_at)));
-    if (!x.read_at) d.onclick = async () => { await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', x.id); loadNotifs(); };
-    return d;
-  }));
+async function loadNotifs(){
+ const {data,error}=await sb.from('notifications').select('id,title,body,read_at,created_at').eq('user_id',me.id).order('created_at',{ascending:false}).limit(20);
+ if(error)throw error;const n=data.filter(x=>!x.read_at).length;
+ byId('unread').textContent=n? n+' new':'All caught up';byId('statUnread').textContent=n;
+ if(!data.length)return empty('notifBox','No notifications yet.');
+ byId('notifBox').replaceChildren(...data.map(x=>{
+  const d=mk('div','item'+(x.read_at?'':' unread'),x.title);
+  d.appendChild(mk('small','',(x.body?x.body+' · ':'')+fmtDT(x.created_at)));
+  if(!x.read_at)d.onclick=async()=>{await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',x.id);loadNotifs()};
+  return d;
+ }));
 }
-byId('readAll').onclick = async () => { await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', me.id).is('read_at', null); loadNotifs(); };
-async function loadAnn() {
-  const { data, error } = await sb.from('announcements').select('id,title,body,image_url,attachments,published_at').eq('status', 'published').order('published_at', { ascending: false }).limit(5);
-  if (error) throw error; if (!data.length) return empty('annBox', 'No announcements.');
-  const nodes = [];
-  for (const a of data) {
-    const d = mk('div', 'item'); d.appendChild(mk('strong', '', a.title)); d.appendChild(mk('small', '', fmtDT(a.published_at)));
-    if (a.image_url) { const u = await signedUrl(a.image_url); if (u) { const i = mk('img', 'cover'); i.src = u; i.alt = ''; d.appendChild(i); } }
-    const p = mk('p', '', a.body); p.style.whiteSpace = 'pre-wrap'; d.appendChild(p);
-    (a.attachments || []).forEach(f => { const l = mk('a', '', '📎 ' + f.name); l.href = '#'; l.onclick = e => { e.preventDefault(); openFile(f.path); }; d.appendChild(l); d.appendChild(mk('br')); });
-    nodes.push(d);
-  }
-  byId('annBox').replaceChildren(...nodes);
+byId('readAll').onclick=async()=>{await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',me.id).is('read_at',null);loadNotifs()};
+async function loadAnn(){
+ const {data,error}=await sb.from('announcements').select('id,title,body,image_url,attachments,published_at').eq('status','published').order('published_at',{ascending:false}).limit(5);
+ if(error)throw error;if(!data.length)return empty('annBox','No announcements right now.');
+ const nodes=[];
+ for(const a of data){
+  const d=mk('div','item');d.appendChild(mk('strong','',a.title));d.appendChild(mk('small','',fmtDT(a.published_at)));
+  if(a.image_url){const u=await signedUrl(a.image_url);if(u){const i=mk('img','cover');i.src=u;i.alt='';d.appendChild(i)}}
+  const p=mk('p','',a.body);p.style.whiteSpace='pre-wrap';d.appendChild(p);
+  (a.attachments||[]).forEach(f=>{const l=mk('a','','↗ '+f.name);l.href='#';l.onclick=e=>{e.preventDefault();openFile(f.path)};d.appendChild(l);d.appendChild(mk('br'))});
+  nodes.push(d);
+ }
+ byId('annBox').replaceChildren(...nodes);
 }
-async function loadFeed() {
-  const { data, error } = await sb.from('activity_feed').select('message,created_at').order('created_at', { ascending: false }).limit(10);
-  if (error) throw error; if (!data.length) return empty('feedBox', 'No activity yet.');
-  byId('feedBox').replaceChildren(...data.map(f => { const d = mk('div', 'item', f.message); d.appendChild(mk('small', '', fmtDT(f.created_at))); return d; }));
+async function loadFeed(){
+ const {data,error}=await sb.from('activity_feed').select('message,created_at').order('created_at',{ascending:false}).limit(10);
+ if(error)throw error;if(!data.length)return empty('feedBox','No community activity yet.');
+ byId('feedBox').replaceChildren(...data.map(f=>{const d=mk('div','item',f.message);d.appendChild(mk('small','',fmtDT(f.created_at)));return d}));
 }
-async function loadTasks() {
-  const { data, error } = await sb.from('task_assignments').select('id,status,score,tasks(title,deadline)').eq('user_id', me.id);
-  if (error) throw error; if (!data.length) return empty('taskBox', 'No tasks assigned.');
-  data.sort((a, b) => new Date(a.tasks.deadline || '2999-01-01') - new Date(b.tasks.deadline || '2999-01-01'));
-  byId('taskBox').replaceChildren(...data.map(t => {
-    const late = t.tasks.deadline && new Date(t.tasks.deadline) < new Date() && ['assigned', 'in_progress'].includes(t.status);
-    const d = mk('div', 'item', t.tasks.title + ' '); d.appendChild(mk('span', 'badge' + (late ? ' warn' : ''), late ? 'Overdue' : STATUS[t.status]));
-    d.appendChild(mk('small', '', (t.tasks.deadline ? 'Due ' + fmtDT(t.tasks.deadline) : 'No deadline') + (t.score ? ' · Score ' + t.score + '/10' : '')));
-    return d;
-  }));
+async function loadTasks(){
+ const {data,error}=await sb.from('task_assignments').select('id,status,score,tasks(title,deadline)').eq('user_id',me.id);
+ if(error)throw error;if(!data.length){byId('statTasks').textContent='0';return empty('taskBox','No tasks assigned. Enjoy the breathing room.')}
+ data.sort((a,b)=>new Date(a.tasks.deadline||'2999-01-01')-new Date(b.tasks.deadline||'2999-01-01'));
+ const active=data.filter(t=>['assigned','in_progress','submitted','under_review'].includes(t.status)).length;byId('statTasks').textContent=active;
+ byId('taskBox').replaceChildren(...data.slice(0,6).map(t=>{
+  const late=t.tasks.deadline&&new Date(t.tasks.deadline)<new Date()&&['assigned','in_progress'].includes(t.status);
+  const d=mk('div','item',t.tasks.title+' ');d.appendChild(mk('span','badge'+(late?' warn':''),late?'Overdue':STATUS[t.status]||t.status));
+  d.appendChild(mk('small','',(t.tasks.deadline?'Due '+fmtDT(t.tasks.deadline):'No deadline')+(t.score?' · Score '+t.score+'/10':'')));return d;
+ }));
 }
-async function loadAtt() {
-  const { data, error } = await sb.from('attendance_records').select('status').eq('user_id', me.id);
-  if (error) throw error; if (!data.length) return empty('attBox', 'No attendance recorded yet.');
-  const p = data.filter(r => r.status === 'present').length;
-  byId('attBox').replaceChildren(mk('p', '', 'Present: ' + p + ' · Absent: ' + (data.length - p) + ' · Attendance: ' + Math.round(p * 100 / data.length) + '%'));
+async function loadAtt(){
+ const {data,error}=await sb.from('attendance_records').select('status').eq('user_id',me.id);
+ if(error)throw error;if(!data.length){byId('statAttendance').textContent='—';return empty('attBox','No attendance recorded yet.')}
+ const p=data.filter(r=>r.status==='present').length,rate=Math.round(p*100/data.length);
+ byId('statAttendance').textContent=rate+'%';
+ byId('attBox').replaceChildren(mk('p','','Present: '+p+' · Absent: '+(data.length-p)),mk('strong','big',rate+'% attendance'));
 }
-async function loadPay() {
-  const { data, error } = await sb.from('financial_transactions').select('reference,amount_bdt,kind,activity_date,created_at').eq('member_id', me.id).order('created_at', { ascending: false }).limit(200);
-  if (error) throw error; if (!data.length) return empty('payBox', 'No payments recorded.');
-  const total = data.reduce((s, r) => s + Number(r.amount_bdt), 0);
-  const nodes = [mk('p', '', 'Net total: ৳' + total.toFixed(2))];
-  data.slice(0, 10).forEach(r => { const d = mk('div', 'item', '৳' + Number(r.amount_bdt).toFixed(2) + (r.kind === 'correction' ? ' (correction)' : '')); d.appendChild(mk('small', '', r.reference + ' · ' + r.activity_date)); nodes.push(d); });
-  byId('payBox').replaceChildren(...nodes);
+async function loadPay(){
+ const {data,error}=await sb.from('financial_transactions').select('reference,amount_bdt,kind,activity_date,created_at').eq('member_id',me.id).order('created_at',{ascending:false}).limit(200);
+ if(error)throw error;if(!data.length)return empty('payBox','No payments recorded yet.');
+ const total=data.reduce((s,r)=>s+Number(r.amount_bdt),0),nodes=[mk('p','big','Net total: ৳'+total.toFixed(2))];
+ data.slice(0,6).forEach(r=>{const d=mk('div','item','৳'+Number(r.amount_bdt).toFixed(2)+(r.kind==='correction'?' (correction)':''));d.appendChild(mk('small','',r.reference+' · '+r.activity_date));nodes.push(d)});
+ byId('payBox').replaceChildren(...nodes);
 }
-let qrTimer = null, qrHide = null;
-async function issueQR() {
-  const { data, error } = await sb.functions.invoke('qr-issue');
-  if (error || !data || data.error) { showMsg(byId('qrMsg'), (data && data.error) || 'Could not create a QR code.', true); return false; }
-  const box = byId('qrPrivate'); box.replaceChildren();
-  new QRCode(box, { text: location.origin + '/qr-login.html#t=' + data.token, width: 180, height: 180 });
-  byId('qrExp').textContent = 'Changes every 45 seconds. Hides itself after 5 minutes.'; return true;
+let qrTimer=null,qrHide=null;
+async function issueQR(){
+ const {data,error}=await sb.functions.invoke('qr-issue');
+ if(error||!data||data.error){showMsg(byId('qrMsg'),(data&&data.error)||'Could not create a QR code.',true);return false}
+ const box=byId('qrPrivate');box.replaceChildren();new QRCode(box,{text:location.origin+'/qr-login.html#t='+data.token,width:150,height:150});
+ byId('qrExp').textContent='Refreshes every 45 seconds. Automatically hides after 5 minutes.';return true;
 }
-function hideQR() { clearInterval(qrTimer); clearTimeout(qrHide); byId('qrPrivate').replaceChildren(); byId('qrWrap').style.display = 'none'; }
-byId('qrShow').onclick = async () => {
-  byId('qrMsg').className = 'msg';
-  if (!(await issueQR())) return; byId('qrWrap').style.display = 'block';
-  clearInterval(qrTimer); qrTimer = setInterval(issueQR, 45000); clearTimeout(qrHide); qrHide = setTimeout(hideQR, 300000);
-};
-byId('qrRevoke').onclick = async () => { await sb.functions.invoke('qr-revoke'); hideQR(); showMsg(byId('qrMsg'), 'All login QR codes revoked. Show a new one when needed.', false); };
-async function decideQR(id, ok) { await sb.functions.invoke('qr-decide', { body: { request_id: id, approve: ok } }); watchQR(); }
-async function watchQR() {
-  if (document.hidden || !me) return;
-  const { data } = await sb.from('qr_tokens').select('id,verify_code,request_info').eq('status', 'requested').gt('expires_at', new Date().toISOString());
-  byId('qrReq').replaceChildren(...(data || []).map(r => {
-    const c = mk('div', 'card alert'); c.style.marginTop = '16px';
-    c.append(mk('h2', '', 'Someone is trying to log in as you'), mk('p', '', 'Code: ' + r.verify_code + ' · Browser: ' + ((r.request_info && r.request_info.ua) || 'unknown').slice(0, 80) + ' · IP: ' + ((r.request_info && r.request_info.ip) || 'unknown')),
-      mk('p', 'muted', 'Approve ONLY if you just scanned your own QR and this code matches the code on that screen. Otherwise tap Deny and Revoke all.'));
-    const a = mk('button', 'ok', 'Approve'), d = mk('button', 'bad', 'Deny'); a.onclick = () => decideQR(r.id, true); d.onclick = () => decideQR(r.id, false); c.append(a, d); return c;
-  }));
+function hideQR(){clearInterval(qrTimer);clearTimeout(qrHide);byId('qrPrivate').replaceChildren();byId('qrWrap').style.display='none'}
+byId('qrShow').onclick=async()=>{byId('qrMsg').className='msg';if(!(await issueQR()))return;byId('qrWrap').style.display='block';clearInterval(qrTimer);qrTimer=setInterval(issueQR,45000);clearTimeout(qrHide);qrHide=setTimeout(hideQR,300000)};
+byId('qrRevoke').onclick=async()=>{if(!confirm('Revoke every active private login QR code?'))return;await sb.functions.invoke('qr-revoke');hideQR();showMsg(byId('qrMsg'),'All login QR codes revoked. Generate a new one when needed.',false)};
+async function decideQR(id,ok){await sb.functions.invoke('qr-decide',{body:{request_id:id,approve:ok}});watchQR()}
+async function watchQR(){
+ if(document.hidden||!me)return;
+ const {data}=await sb.from('qr_tokens').select('id,verify_code,request_info').eq('status','requested').gt('expires_at',new Date().toISOString());
+ byId('qrReq').replaceChildren(...(data||[]).map(r=>{
+  const c=mk('div','card alert');c.style.margin='0 0 18px';
+  c.append(mk('h2','','Login approval requested'),mk('p','','Verification code: '+r.verify_code+' · Browser: '+((r.request_info&&r.request_info.ua)||'unknown').slice(0,80)),
+   mk('p','muted','Approve only if you just scanned your own QR and the code matches the device screen. Otherwise deny and revoke all codes.'));
+  const a=mk('button','ok','Approve device'),d=mk('button','bad','Deny');a.onclick=()=>decideQR(r.id,true);d.onclick=()=>decideQR(r.id,false);c.append(a,d);return c;
+ }));
 }
-async function loadQR() {
-  const url = location.origin + '/verify.html?id=' + me.public_qr_id, box = byId('qrPublic'); box.replaceChildren();
-  if (typeof QRCode === 'undefined') throw new Error('QR library failed to load');
-  new QRCode(box, { text: url, width: 180, height: 180 }); byId('qrUrl').textContent = url;
+async function loadQR(){
+ const url=location.origin+'/verify.html?id='+me.public_qr_id,box=byId('qrPublic');box.replaceChildren();
+ if(typeof QRCode==='undefined')throw new Error('QR library failed to load');
+ new QRCode(box,{text:url,width:140,height:140});byId('qrUrl').textContent=url;
 }
-(async () => {
-  me = await requireApproved(); if (!me) return;
-  await sb.rpc('mark_overdue_tasks'); await sb.rpc('send_deadline_reminders');
-  run('badges', loadHeader); run('notifBox', loadNotifs); run('annBox', loadAnn); run('feedBox', loadFeed);
-  run('taskBox', loadTasks); run('qrPublic', loadQR); watchQR(); setInterval(watchQR, 4000); run('attBox', loadAtt); run('payBox', loadPay);
+(async()=>{
+ me=await requireApproved();if(!me)return;
+ await sb.rpc('mark_overdue_tasks');await sb.rpc('send_deadline_reminders');
+ run('badges',loadHeader);run('notifBox',loadNotifs);run('annBox',loadAnn);run('feedBox',loadFeed);
+ run('taskBox',loadTasks);run('qrPublic',loadQR);watchQR();setInterval(watchQR,4000);run('attBox',loadAtt);run('payBox',loadPay);
 })();
-
-</script></body></html>
+</script>
+</body></html>
