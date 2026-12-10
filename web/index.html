@@ -1,20 +1,60 @@
-<!doctype html><html lang="en"><head><title>Home</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"></head><body>
-<div id="nav"></div>
-<div class="page"><section class="hero"><h1 id="orgName"></h1><p id="orgDesc" class="muted"></p>
-<p><a href="/register.html"><button>Join us</button></a> <a href="/blog.html"><button class="ghost">Read the blog</button></a></p></section>
-<h2>Latest from the blog</h2><div id="posts" class="grid"></div></div>
-<footer class="site" id="foot"></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script>
-<script>
-(async () => {
-  const org = await renderNav();
-  document.title = org.org_name;
-  document.getElementById('orgName').textContent = org.org_name;
-  document.getElementById('orgDesc').textContent = org.org_description;
-  const { data } = await sb.from('blog_posts').select('slug,title,cover_image_url,author_name,published_at')
-    .eq('status', 'published').order('published_at', { ascending: false }).limit(3);
-  const box = document.getElementById('posts');
-  if (!data || !data.length) return box.appendChild(el('p', 'muted', 'No articles yet.'));
-  data.forEach(p => box.appendChild(postCard(p)));
-})();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <title>ZetaCore Robotics</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="A community building, learning and experimenting with robotics, AI and technology.">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <main class="page">
+    <section class="hero">
+      <span class="eyebrow">Build · Learn · Compete</span>
+      <h1 id="orgName">ZetaCore Robotics</h1>
+      <p id="orgDesc">A community for curious minds who want to turn ideas into working technology.</p>
+      <div class="actions">
+        <a href="/register.html"><button type="button">Become a member <span aria-hidden="true">↗</span></button></a>
+        <a href="/about.html"><button type="button">Discover ZetaCore</button></a>
+      </div>
+    </section>
+
+    <section aria-labelledby="focus-title">
+      <div class="section-head">
+        <div><span class="eyebrow">What we explore</span><h2 id="focus-title">Ideas are only the beginning.</h2></div>
+        <p>Learn by making. Improve by sharing.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature"><div class="symbol" aria-hidden="true">⌘</div><h3>Robotics &amp; hardware</h3><p>Prototype mechanisms, connect sensors and bring physical ideas to life.</p></article>
+        <article class="feature"><div class="symbol" aria-hidden="true">✳</div><h3>AI &amp; automation</h3><p>Explore intelligent systems and practical ways to automate everyday work.</p></article>
+        <article class="feature"><div class="symbol" aria-hidden="true">⌁</div><h3>Build together</h3><p>Share knowledge, collaborate on projects and prepare for competitions.</p></article>
+      </div>
+    </section>
+
+    <section aria-labelledby="journal-title">
+      <div class="section-head">
+        <div><span class="eyebrow">From the community</span><h2 id="journal-title">Latest updates &amp; stories</h2></div>
+        <a href="/blog.html">Explore all posts ↗</a>
+      </div>
+      <div id="posts" class="grid"></div>
+    </section>
+  </main>
+  <footer class="site" id="foot"></footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="/js/config.js"></script><script src="/js/auth.js"></script><script src="/js/public.js"></script>
+  <script>
+  (async () => {
+    const org = await renderNav();
+    document.title = org.org_name + ' — Build, Learn, Compete';
+    document.getElementById('orgName').textContent = org.org_name;
+    document.getElementById('orgDesc').textContent = org.org_description;
+    const { data, error } = await sb.from('blog_posts').select('slug,title,cover_image_url,author_name,published_at')
+      .eq('status', 'published').order('published_at', { ascending: false }).limit(3);
+    const box = document.getElementById('posts');
+    if (error || !data || !data.length) return box.appendChild(el('p', 'muted', 'New stories and project updates will appear here.'));
+    data.forEach(p => box.appendChild(postCard(p)));
+  })();
+  </script>
+</body>
+</html>
